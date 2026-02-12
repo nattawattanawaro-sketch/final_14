@@ -1,98 +1,232 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  FlatList,
+  TouchableOpacity,
+  StyleSheet,
+  Image,
+  Alert,
+} from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as ImagePicker from "expo-image-picker";
+import { Ionicons } from "@expo/vector-icons";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+type Post = {
+  id: number;
+  text: string;
+  image?: string;
+  likes: number;
+  reposts: number;
+};
 
-export default function HomeScreen() {
+export default function FeedScreen() {
+  const [text, setText] = useState("");
+  const [image, setImage] = useState<string | undefined>();
+  const [posts, setPosts] = useState<Post[]>([]);
+
+  useEffect(() => {
+    loadPosts();
+  }, []);
+
+  useEffect(() => {
+    savePosts();
+  }, [posts]);
+
+  const savePosts = async () => {
+    await AsyncStorage.setItem("POSTS", JSON.stringify(posts));
+  };
+
+  const loadPosts = async () => {
+    const data = await AsyncStorage.getItem("POSTS");
+    if (data) setPosts(JSON.parse(data));
+  };
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 1,
+    });
+
+    if (!result.canceled) {
+      setImage(result.assets[0].uri);
+    }
+  };
+
+  const addPost = () => {
+    if (text.trim() === "") return;
+
+    const newPost: Post = {
+      id: Date.now(),
+      text,
+      image,
+      likes: 0,
+      reposts: 0,
+    };
+
+    setPosts([newPost, ...posts]);
+    setText("");
+    setImage(undefined);
+  };
+
+  const likePost = (id: number) => {
+    setPosts(
+      posts.map((p) =>
+        p.id === id ? { ...p, likes: p.likes + 1 } : p
+      )
+    );
+  };
+
+  const repostPost = (id: number) => {
+    setPosts(
+      posts.map((p) =>
+        p.id === id ? { ...p, reposts: p.reposts + 1 } : p
+      )
+    );
+  };
+
+  const deletePost = (id: number) => {
+    Alert.alert("ลบโพสต์", "ต้องการลบโพสต์นี้ใช่ไหม?", [
+      { text: "ยกเลิก" },
+      {
+        text: "ลบ",
+        onPress: () => {
+          setPosts(posts.filter((p) => p.id !== id));
+        },
+      },
+    ]);
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <Text style={styles.title}>Mini Twitter</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <Text style={{ marginBottom: 10 }}>
+        จำนวนโพสต์ทั้งหมด: {posts.length}
+      </Text>
+
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        placeholder="คุณกำลังคิดอะไรอยู่..."
+        style={styles.input}
+      />
+
+      <TouchableOpacity style={styles.imageBtn} onPress={pickImage}>
+        <Ionicons name="image" size={20} color="white" />
+        <Text style={{ color: "white", marginLeft: 5 }}>
+          เพิ่มรูปภาพ
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity style={styles.postBtn} onPress={addPost}>
+        <Text style={{ color: "white" }}>โพสต์</Text>
+      </TouchableOpacity>
+
+      <FlatList
+        data={posts}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={({ item }) => (
+          <View style={styles.card}>
+            <Text style={styles.postText}>{item.text}</Text>
+
+            {item.image && (
+              <Image source={{ uri: item.image }} style={styles.image} />
+            )}
+
+            <View style={styles.actions}>
+              <TouchableOpacity
+                style={styles.actionItem}
+                onPress={() => likePost(item.id)}
+              >
+                <Ionicons name="heart" size={22} color="red" />
+                <Text style={styles.count}>{item.likes}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.actionItem}
+                onPress={() => repostPost(item.id)}
+              >
+                <Ionicons name="repeat" size={22} color="green" />
+                <Text style={styles.count}>{item.reposts}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.actionItem}
+                onPress={() => deletePost(item.id)}
+              >
+                <Ionicons name="trash" size={22} color="gray" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    padding: 20,
+    backgroundColor: "#f2f2f2",
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  title: {
+    fontSize: 26,
+    fontWeight: "bold",
+    marginBottom: 10,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  input: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 10,
+    backgroundColor: "white",
+  },
+  postBtn: {
+    backgroundColor: "#1DA1F2",
+    padding: 10,
+    borderRadius: 8,
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  imageBtn: {
+    backgroundColor: "#888",
+    padding: 10,
+    borderRadius: 8,
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    marginBottom: 10,
+  },
+  card: {
+    backgroundColor: "white",
+    padding: 15,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  postText: {
+    fontSize: 16,
+  },
+  image: {
+    width: "100%",
+    height: 200,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  actions: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    marginTop: 10,
+  },
+  actionItem: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  count: {
+    marginLeft: 5,
+    fontSize: 16,
   },
 });
